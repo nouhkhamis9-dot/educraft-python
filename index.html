@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Educraft Python - جرّب بايثون من موبايلك</title>
+<style>
+:root{--bg:#f6f8fc;--card:#fff;--ink:#0f1b33;--mut:#5b6785;--blue:#1f5eff;--line:#dfe5f1;--ok:#0a7a3d;--err:#c62828}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;-webkit-text-size-adjust:100%}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0}
+header small{color:var(--mut);font-size:12px}
+main{max-width:900px;margin:0 auto;padding:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+button,select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+button:disabled{opacity:.5}
+#code{display:block;width:100%;height:240px;direction:ltr;text-align:left;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0f1b33;color:#e8eefc;resize:vertical;tab-size:4;white-space:pre;overflow:auto}
+.keys{display:flex;gap:6px;overflow-x:auto;padding:6px 0;direction:ltr}
+.keys button{min-width:44px;padding:0 10px;font-family:ui-monospace,monospace;flex:0 0 auto}
+h2{font-size:15px;margin:14px 0 6px}
+#out{direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word;min-height:110px;max-height:320px;overflow:auto;padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+#out .e{color:var(--err)}
+#status{font-size:13px;color:var(--mut);margin:6px 0}
+.note{font-size:12.5px;color:var(--mut);margin-top:14px;line-height:1.7}
+</style>
+</head>
+<body>
+<header><h1>Educraft Python</h1><small>اكتب وشغّل بايثون من الموبايل أو التابلت</small></header>
+<main>
+<div id="status">جاري تحميل بايثون... (أول مرة بتاخد حوالي نص دقيقة، وبعدها أسرع)</div>
+<div class="bar">
+  <button id="run" class="primary" disabled>▶ شغّل</button>
+  <button id="clear">مسح الناتج</button>
+  <select id="ex" aria-label="أمثلة"><option value="">أمثلة جاهزة...</option></select>
+</div>
+<div class="keys" id="keys"></div>
+<textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="كود بايثون"></textarea>
+<div class="bar">
+  <button id="dlpy">⬇ تحميل الكود (.py)</button>
+  <button id="dltxt">⬇ تحميل الناتج (.txt)</button>
+  <button id="open">📂 فتح ملف .py</button>
+  <input id="file" type="file" accept=".py,.txt,text/plain" hidden>
+</div>
+<h2>الناتج</h2>
+<div id="out" aria-live="polite"></div>
+<p class="note">لو الكود بيطلب إدخال (input) هيظهر لك مربع تكتب فيه. الكود بيتحفظ تلقائيًا على جهازك. لو الكود دخل في لفة لا نهائية، اقفل الصفحة وافتحها تاني.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const code=$('code'),out=$('out'),runB=$('run'),st=$('status');
+const EX={
+"مرحبًا":'name = input("اسمك ايه؟ ")\nprint("أهلا يا", name)\nprint("مرحبًا بك في Educraft")',
+"متغيرات وحساب":'a = 12\nb = 5\nprint("الجمع:", a + b)\nprint("القسمة:", a / b)\nprint("باقي القسمة:", a % b)',
+"شرط if":'age = int(input("سنك كام؟ "))\nif age >= 18:\n    print("تقدر تسجل")\nelse:\n    print("لسه صغير")',
+"حلقة for":'for i in range(1, 6):\n    print(i, "×", 3, "=", i * 3)',
+"قائمة":'fruits = ["تفاح", "موز", "برتقال"]\nfruits.append("مانجو")\nfor f in fruits:\n    print(f)\nprint("العدد:", len(fruits))',
+"دالة":'def square(n):\n    return n * n\n\nfor x in [2, 3, 4]:\n    print(x, "->", square(x))'
+};
+const sel=$('ex');for(const k in EX){const o=document.createElement('option');o.value=k;o.textContent=k;sel.appendChild(o)}
+sel.onchange=()=>{if(sel.value){code.value=EX[sel.value];save();sel.value=''}};
+code.value=localStorage.getItem('ec_code')||EX["مرحبًا"];
+function save(){try{localStorage.setItem('ec_code',code.value)}catch(e){}}
+code.addEventListener('input',save);
+// keyboard helper
+[['Tab','\t'],[':',':'],['(','('],[')',')'],['[','['],[']',']'],['{','{'],['}','}'],['"','"'],["'","'"],['=','='],['#','#'],['_','_'],['+','+'],['-','-'],['*','*'],['/','/'],['<','<'],['>','>'],['.','.'],[',',',']].forEach(([l,v])=>{
+  const b=document.createElement('button');b.type='button';b.textContent=l;
+  b.addEventListener('pointerdown',e=>e.preventDefault());
+  b.onclick=()=>{const s=code.selectionStart,e=code.selectionEnd;code.setRangeText(v,s,e,'end');code.focus();save()};
+  $('keys').appendChild(b)});
+code.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();code.setRangeText('    ',code.selectionStart,code.selectionEnd,'end');save()}
+ if(e.key==='Enter'){const s=code.selectionStart,t=code.value.slice(0,s),line=t.slice(t.lastIndexOf('\n')+1);let ind=(line.match(/^\s*/)||[''])[0];if(line.trimEnd().endsWith(':'))ind+='    ';e.preventDefault();code.setRangeText('\n'+ind,s,code.selectionEnd,'end');save()}});
+let pyodide=null,outText='';
+function add(t,err){const s=document.createElement('span');if(err)s.className='e';s.textContent=t;out.appendChild(s);outText+=t;out.scrollTop=out.scrollHeight}
+(async()=>{
+ try{
+  pyodide=await loadPyodide();
+  pyodide.setStdout({batched:s=>add(s+'\n')});
+  pyodide.setStderr({batched:s=>add(s+'\n',true)});
+  pyodide.setStdin({stdin:()=>{const v=window.prompt('إدخال (input):');return v===null?'':v}});
+  st.textContent='جاهز ✅ اكتب الكود واضغط شغّل';runB.disabled=false;
+ }catch(e){st.textContent='تعذر تحميل بايثون. تأكد من الإنترنت وحدّث الصفحة.'}
+})();
+runB.onclick=async()=>{
+ runB.disabled=true;st.textContent='بيشتغل...';
+ await new Promise(r=>setTimeout(r,30));
+ try{await pyodide.runPythonAsync(code.value)}catch(e){add(String(e.message||e).trim().split('\n').slice(-4).join('\n')+'\n',true)}
+ st.textContent='خلص ✅';runB.disabled=false;
+};
+$('clear').onclick=()=>{out.textContent='';outText=''};
+function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+$('dlpy').onclick=()=>dl('my_code.py',code.value);
+$('dltxt').onclick=()=>dl('output.txt',outText||'');
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];if(f){code.value=await f.text();save()}};
+</script>
+</body>
+</html>
