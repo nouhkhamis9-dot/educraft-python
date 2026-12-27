@@ -277,6 +277,14 @@ runB.onclick=runCpp;
 code.value=loadProg();refresh();setFs(FS);showTab('out');runB.disabled=false;
 setSt('ready','جاهز — gcc 13 (C++17)');
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refresh);
+/* ---------- explorer shows the single program ---------- */
+(function(){
+ var box=document.getElementById('sideFiles');if(!box)return;
+ var b=document.createElement('button');b.type='button';b.className='sfile on';b.title='main.cpp';
+ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 4 12l5 8M15 4l5 8-5 8"/></svg>';
+ var sp=document.createElement('span');sp.textContent='main.cpp';b.appendChild(sp);
+ b.onclick=function(){code.focus()};box.appendChild(b);
+})();
 
 </script>
 </body>
