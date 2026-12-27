@@ -269,7 +269,7 @@ async function startPyodide(){
   await loadScript(CDN+'pyodide.js',30000);
  }
  stage='init';setSt('ready','جاري تشغيل النسخة الكاملة...');barf.style.width='99%';
- var py=await Promise.race([loadPyodide({indexURL:base}),new Promise(function(_,r){setTimeout(function(){r(new Error('init timeout 100s'))},100000)})]);
+ py=await Promise.race([loadPyodide({indexURL:base}),new Promise(function(_,r){setTimeout(function(){r(new Error('init timeout 100s'))},100000)})]);
  py.setStdout({write:pyWriteOut});
  py.setStderr({batched:function(s){add(s+'\n','e');hadErr=true}});
  py.setStdin({stdin:stdin});
