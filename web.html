@@ -58,6 +58,7 @@
 <div class="sp"></div>
 <button class="ibtn" id="pcollapse" type="button" title="طي اللوحة" aria-label="طي اللوحة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
 <button class="ibtn" id="pmax" type="button" title="تكبير اللوحة" aria-label="تكبير اللوحة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+<input id="winp" class="winp" type="text" placeholder="قيم prompt، سطر لكل إدخال" aria-label="قيم prompt للمعاينة">
 <button class="ibtn" id="wclear" type="button">مسح</button>
 </div>
 <div class="cb">
@@ -245,7 +246,103 @@ $('tPv').onclick=function(){showWTab('pv')};$('tCon').onclick=function(){showWTa
 function wadd(t,cls){var s=document.createElement('span');if(cls)s.className=cls;s.textContent=t;$('wcon').appendChild(s);$('wcon').scrollTop=$('wcon').scrollHeight;if(wtab!=='con')$('condot').hidden=false}
 $('wclear').onclick=function(){$('wcon').textContent='';$('condot').hidden=true};
 window.addEventListener('message',function(e){if(e.source!==pv.contentWindow)return;var d=e.data;if(!d||d.__ec!==1)return;
- wadd((d.a||[]).join(' ')+'\n',d.l==='error'?'e':d.l==='warn'?'w':'')});
+ if(d.l==='storage'){try{pvStore[d.a[0]]=JSON.parse(d.a[1]||'{}')}catch(x){}return}
+ wadd((d.a||[]).join(' ')+'\n',d.l==='error'?'e':(d.l==='warn'?'w':(d.l==='dialog'||d.l==='form'||d.l==='link'?'sys':'')))});
+/* ---------- preview shims: dialogs, storage, forms, links ---------- */
+var pvStore={local:{},session:{}};
+function seedSrc(){
+ var q=String(($('winp')&&$('winp').value)||'').split('\n').filter(function(x){return x!==''});
+ return '<'+'script>window.__EC_SEED='+JSON.stringify(pvStore).replace(/</g,'\\u003c')+';window.__EC_INQ='+JSON.stringify(q).replace(/</g,'\\u003c')+';</'+'script>';
+}
+function ECSHIM(){
+ var SEED=window.__EC_SEED||{},INQ=(window.__EC_INQ||[]).slice();
+ function post(l,a){try{parent.postMessage({__ec:1,l:l,a:a.map(function(x){try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}})},"*")}catch(e){}}
+ /* localStorage / sessionStorage as in-memory stores */
+ function mkStore(tag){
+  var mem={};
+  try{var seed=SEED[tag];if(seed){Object.keys(seed).forEach(function(k){mem[k]=String(seed[k])})}}catch(e){}
+  function save(){post('storage',[tag,JSON.stringify(mem)])}
+  var api={
+   getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},
+   setItem:function(k,v){mem[String(k)]=String(v);save()},
+   removeItem:function(k){delete mem[String(k)];save()},
+   clear:function(){mem={};save()},
+   key:function(i){var ks=Object.keys(mem);return (i>=0&&i<ks.length)?ks[i]:null}
+  };
+  try{Object.defineProperty(api,'length',{get:function(){return Object.keys(mem).length}})}catch(e){}
+  return api;
+ }
+ var LS=mkStore('local'),SS=mkStore('session');
+ try{Object.defineProperty(window,'localStorage',{configurable:true,get:function(){return LS}})}catch(e){try{window.localStorage=LS}catch(x){}}
+ try{Object.defineProperty(window,'sessionStorage',{configurable:true,get:function(){return SS}})}catch(e){try{window.sessionStorage=SS}catch(x){}}
+ /* dialogs inside the preview */
+ var host=null;
+ function box(){var d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(6,12,24,.6);display:flex;align-items:center;justify-content:center;padding:18px';
+  return d}
+ function dialog(kind,msg,def){
+  var h=box();h.setAttribute('data-ec-dialog','');
+  var card=document.createElement('div');
+  card.style.cssText='background:#0e1729;color:#e8eefc;border:1px solid rgba(120,170,255,.35);border-radius:14px;padding:16px 18px;max-width:340px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.5);direction:rtl;text-align:right;font-size:14px;line-height:1.7;font-family:system-ui,Almarai,sans-serif';
+  var t=document.createElement('div');t.style.cssText='font-weight:800;margin-bottom:6px;color:#7fb2ff';
+  t.textContent=kind==='alert'?'تنبيه':(kind==='confirm'?'تأكيد':'إدخال');card.appendChild(t);
+  var m=document.createElement('div');m.style.whiteSpace='pre-wrap';m.textContent=String(msg==null?'':msg);card.appendChild(m);
+  var inp=null;
+  if(kind==='prompt'){
+   inp=document.createElement('input');inp.value=def==null?'':String(def);
+   inp.style.cssText='width:100%;margin-top:10px;padding:8px 10px;border-radius:9px;border:1px solid rgba(120,170,255,.35);background:#0a1226;color:#e8eefc;font:inherit;direction:ltr';
+   card.appendChild(inp);
+  }
+  var row=document.createElement('div');row.style.cssText='display:flex;gap:8px;margin-top:12px';
+  function btn(label,primary){var b=document.createElement('button');b.type='button';b.textContent=label;
+   b.style.cssText='padding:8px 14px;border-radius:9px;border:1px solid rgba(120,170,255,.4);cursor:pointer;font:inherit;'+(primary?'background:#2f6fed;color:#fff;border-color:#2f6fed':'background:transparent;color:#e8eefc');
+   return b}
+  var ok=btn(kind==='confirm'?'نعم':'حسنًا',true);row.appendChild(ok);
+  if(kind==='confirm'){row.appendChild(btn('لا'))}
+  card.appendChild(row);h.appendChild(card);document.documentElement.appendChild(h);
+  function close(){if(h.parentNode)h.parentNode.removeChild(h)}
+  ok.onclick=close;
+  if(row.children[1]){row.children[1].onclick=close}
+  if(inp){inp.focus();inp.onkeydown=function(e){if(e.key==='Enter')close()}}else{ok.focus()}
+ }
+ window.alert=function(m){var t=String(m==null?'':m);dialog('alert',t);post('dialog',['تنبيه: '+t])};
+ window.confirm=function(m){var t=String(m==null?'':m);dialog('confirm',t);post('dialog',['تأكيد: '+t+' — المعاينة بترجّع «نعم»']);return true};
+ window.prompt=function(m,d){
+  var t=String(m==null?'':m),v=null;
+  if(INQ.length){v=INQ.shift()}
+  dialog('prompt',v!==null?t:(t+' — اكتب قيم prompt في مربع «قيم prompt» جوه الاستوديو، سطر لكل إدخال'),d);
+  post('dialog',['إدخال: '+t+(v!==null?' = '+v:' — مفيش قيمة، رجّعنا فاضي')]);
+  return v!==null?v:(d==null?'':String(d));
+ };
+ /* forms submit as an event, no navigation */
+ document.addEventListener('submit',function(e){
+  var f=e.target;if(!f||f.tagName!=='FORM')return;
+  e.preventDefault();
+  var parts=[];
+  try{new FormData(f).forEach(function(v,k){parts.push(k+'='+(typeof v==='string'?v:'[ملف]'))})}catch(x){}
+  post('form',['النموذج اتقدّم: '+(f.getAttribute('action')||'(بدون action)')+(parts.length?' | '+parts.join(' | '):'')+' — الصفحة زي ما هي']);
+  try{f.dispatchEvent(new Event('ecsubmit'))}catch(x){}
+ },true);
+ /* submit buttons: sandbox blocks real submission, so fire the submit event ourselves */
+ document.addEventListener('click',function(e){
+  var el=(e.target&&e.target.closest)?e.target.closest('button,input'):null;if(!el)return;
+  var tag=(el.tagName||'').toUpperCase(),ty=(el.getAttribute('type')||'').toLowerCase();
+  var isSub=(tag==='BUTTON'&&(ty===''||ty==='submit'))||(tag==='INPUT'&&ty==='submit');
+  if(!isSub)return;
+  var f=el.form||((el.closest)?el.closest('form'):null);if(!f)return;
+  e.preventDefault();
+  var ev;try{ev=new Event('submit',{bubbles:true,cancelable:true})}catch(x){ev=document.createEvent('Event');ev.initEvent('submit',true,true)}
+  f.dispatchEvent(ev);
+ },true);
+ /* links do not navigate away from the preview */
+ document.addEventListener('click',function(e){
+  var a=(e.target&&e.target.closest)?e.target.closest('a[href]'):null;if(!a)return;
+  var h=a.getAttribute('href')||'';
+  if(!h||h.charAt(0)==='#'||/^javascript:/i.test(h))return;
+  e.preventDefault();post('link',['لينك اتضغط: '+h+' — التنقل مقفول جوه المعاينة']);
+ },true);
+}
+var SHIM='<'+'script>('+ECSHIM.toString()+')();</'+'script>';
 var CONHOOK='<'+'script>(function(){function s(l,a){try{parent.postMessage({__ec:1,l:l,a:[].map.call(a,function(x){try{return typeof x==="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}})},"*")}catch(e){}}\n["log","info","warn","error"].forEach(function(l){var o=console[l];console[l]=function(){s(l,arguments);if(o)o.apply(console,arguments)}});\nwindow.addEventListener("error",function(e){s("error",["خطأ: "+e.message+" (سطر "+e.lineno+")"])});\nwindow.addEventListener("unhandledrejection",function(e){s("error",["خطأ غير متعامل معاه: "+(e.reason&&e.reason.message||e.reason)])});})();</'+'script>';
 function buildDoc(withHook){files[active].c=code.value;
  var hf=null;files.forEach(function(f){if(!hf&&/\.html?$/i.test(f.n))hf=f});if(!hf)return null;
@@ -257,7 +354,7 @@ function buildDoc(withHook){files[active].c=code.value;
   else if(/\.js$/i.test(f.n)){var srcRe=new RegExp('<script[^>]*src=["\\\']'+f.n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'["\\\'][^>]*>\\s*</'+'script>','i');
    if(srcRe.test(doc))doc=doc.replace(srcRe,'<script>\n'+f.c+'\n</'+'script>');
    else doc=doc.replace(/<\/body>/i,'<script>\n'+f.c+'\n</'+'script'+'>\n</body>')}});
- if(withHook){if(/<head[^>]*>/i.test(doc))doc=doc.replace(/<head[^>]*>/i,function(m){return m+'\n'+CONHOOK});else doc=CONHOOK+doc}
+ if(withHook){var PRE=seedSrc()+CONHOOK+SHIM;if(/<head[^>]*>/i.test(doc))doc=doc.replace(/<head[^>]*>/i,function(m){return m+'\n'+PRE});else doc=PRE+doc}
  return doc}
 function updatePv(){var doc=buildDoc(true);if(doc===null){wadd('مفيش ملف HTML في المشروع. أضف ملف .html الأول.\n','sys');return}
  $('wcon').textContent='';$('condot').hidden=true;
