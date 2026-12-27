@@ -384,3 +384,19 @@ select{
   .pnav a{font-size:11.5px;padding:0 6px}
   .brand{display:none}
 }
+
+/* ---------- project files panel (python lab) ---------- */
+#filesPanel{position:absolute;inset:0;overflow:auto;padding:10px 14px;font-size:12.5px;line-height:20px}
+#filesPanel .frow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line2)}
+#filesPanel .fname{color:var(--ink);word-break:break-all}
+#filesPanel .fsize{color:var(--mut);white-space:nowrap;font-size:11.5px}
+#filesPanel .fempty{color:var(--mut);line-height:1.9;max-width:52ch}
+
+/* ---------- prompt values input (web studio) ---------- */
+.ch .winp{
+  min-width:120px;max-width:34vw;height:26px;padding:0 8px;border-radius:5px;
+  border:1px solid var(--line);background:var(--ed);color:var(--ink);
+  font:400 11.5px Almarai,sans-serif;
+}
+.ch .winp:focus{outline:none;border-color:var(--acc)}
+@media (max-width:640px){.ch .winp{max-width:38vw}}
